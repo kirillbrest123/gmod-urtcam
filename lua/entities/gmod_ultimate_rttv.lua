@@ -12,6 +12,8 @@ ENT.PrintName = "Ultimate RT Monitor"
 ENT.Type = "anim"
 ENT.Spawnable = false
 
+ENT.IsUltimateRTTV = true
+
 if SERVER then
     ENT.IDMode = 0
     ENT.ContraptionID = 0
@@ -34,7 +36,49 @@ function ENT:SetupDataTables()
 end
 
 if SERVER then
+    local rrtvCount = 0
+
+    hook.Add( "SetupPlayerVisibility", "UltimateRTCam:SetupPlayerVisibility", function( ply, viewEntity )
+        if rrtvCount <= 0 then return end
+        if not urtcam.cvPVS:GetBool() then return end
+
+        local nextCheck = ply.urtcamNextPVSCheck or 0
+        if CurTime() < nextCheck then return end
+
+        local plyPos = ply:EyePos()
+        local closestDistanceSqr = math.huge
+        local curTV = nil
+
+        for _, ent in pairs( ents.FindInSphere( plyPos, 512 ) ) do
+            if ent.IsUltimateRTTV and IsValid( urtcam.CamByID[ ent:GetID() ] ) then
+                local distSqr = plyPos:DistToSqr( ent:GetPos() )
+                if distSqr < closestDistanceSqr then
+                    curTV = ent
+                    closestDistanceSqr = distSqr
+                end
+            end
+        end
+
+        if curTV then
+            if not ply:TestPVS( curTV:GetPos() ) then -- tv is never gonna get rendered here!
+                ply.urtcamNextPVSCheck = CurTime() + math.Rand( 1, 2 )
+                return
+            end
+            ply.urtcamNextPVSCheck = 0
+            local camera = urtcam.CamByID[ curTV:GetID() ]
+            local pos = camera:GetPos()
+            if ply:TestPVS( pos ) then return end -- this doesn't work well for some reason and returns true when it's clearly not in PVS
+            AddOriginToPVS( pos )
+        else
+            ply.urtcamNextPVSCheck = CurTime() + math.Rand( 1, 2 )
+        end
+    end )
     function ENT:Initialize()
+        rrtvCount = rrtvCount + 1
+        self:CallOnRemove( "rrtv_decrement_count", function()
+            rrtvCount = rrtvCount - 1
+        end )
+
         self:SetUseType( SIMPLE_USE )
 
         self:PhysicsInit( SOLID_VPHYSICS )
@@ -230,33 +274,5 @@ if CLIENT then
         local ent = net.ReadEntity()
         if not IsValid( ent ) then return end
         ent.IsActive = not ent.IsActive
-    end)
-end
-
-if SERVER then
-    hook.Add("SetupPlayerVisibility", "UltimateRTCam:SetupPlayerVisibility", function(ply, viewEntity )
-        if not urtcam.cvPVS:GetBool() then return end
-
-        local plyPos = ply:EyePos()
-        local curDistance = math.huge
-        local curTV = nil
-
-        for k, v in pairs( ents.FindInSphere( plyPos, 1024 ) ) do
-            if v:GetClass() == "gmod_ultimate_rttv" and IsValid( urtcam.CamByID[ v:GetID() ] ) then
-                local d = plyPos:DistToSqr( v:GetPos() )
-                if d < curDistance then
-                    curTV = v
-                    curDistance = d
-                end
-            end
-        end
-
-        if curTV then
-            local camera = urtcam.CamByID[ curTV:GetID() ]
-            if not IsValid( camera ) then return end
-            local pos = camera:GetPos()
-            if ply:TestPVS( pos ) then return end -- this doesn't work well for some reason and returns true when it's clearly not in PVS
-            AddOriginToPVS( pos )
-        end
     end)
 end
