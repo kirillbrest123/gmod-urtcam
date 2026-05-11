@@ -324,7 +324,7 @@ function TOOL:RightClick( trace )
 
     -- if not list.HasEntry( "RTMonitorFX", screenFX ) then return false end
 
-    if createFlatToSurface then
+    if not createFlatToSurface then
         ang = (trace.HitNormal:Angle()) + Angle(90, 0, 0)
     else 
         ang = trace.HitNormal:Angle()
@@ -361,7 +361,7 @@ function TOOL:UpdateGhost( ent, ply )
     local ang
 
 
-    if createFlatToSurface then
+    if not createFlatToSurface then
         ang = (trace.HitNormal:Angle()) + Angle(90, 0, 0)
     else 
         ang = trace.HitNormal:Angle()
