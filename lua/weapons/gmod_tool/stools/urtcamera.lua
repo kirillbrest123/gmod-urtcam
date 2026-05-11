@@ -6,6 +6,7 @@ TOOL.Information = {
     { name = "right" }
 }
 
+TOOL.ClientConVar["createflattosurface"] = "0"
 TOOL.ClientConVar[ "showid" ] = "0"
 TOOL.ClientConVar[ "id" ] = "default"
 TOOL.ClientConVar[ "model" ] = "models/props_c17/tv_monitor01.mdl"
@@ -60,6 +61,8 @@ function TOOL.BuildCPanel( CPanel )
     CPanel:CheckBox( "#tool.urtcamera.drawscreens", "urtcamera_drawscreens" )
     CPanel:ControlHelp( "#tool.urtcamera.drawscreens.help" )
 
+
+
     CPanel:NumSlider( "#tool.urtcamera.refreshrate", "urtcamera_refreshrate", 10, 60, false )
     CPanel:ControlHelp( "#tool.urtcamera.refreshrate.help" )
 
@@ -69,6 +72,7 @@ function TOOL.BuildCPanel( CPanel )
     CPanel:NumSlider( "#tool.urtcamera.resolution", "urtcamera_resolution", 256, 1024, false )
     CPanel:ControlHelp( "#tool.urtcamera.resolution.help" )
 
+    CPanel:CheckBox( "#tool.urtcamera.createflattosurface", "urtcamera_createflattosurface" )
 end
 
 if CLIENT then
@@ -97,6 +101,9 @@ if CLIENT then
     --Hide screens
     language.Add( "tool.urtcamera.drawscreens", "Render Screens" )
     language.Add( "tool.urtcamera.drawscreens.help", "Disable for performance" )
+	
+    -- Create Flat to Surface 
+    language.Add("tool.urtcamera.createflattosurface", "Create flat to surface")
 
     --FOV Slider
     language.Add( "tool.urtcamera.fov", "Field of View" )
@@ -151,6 +158,7 @@ local function isCameraIDAcceptable( id, ply )
 end
 
 local function MakeCamera( ply, pos, ang, actualID, idmode, fov, data )
+    
     if IsValid( ply ) and not ply:CheckLimit( "urtcameras" ) then return end
 
     idmode = idmode or urtcam.ID_MODE_GLOBAL
@@ -302,8 +310,8 @@ function TOOL:RightClick( trace )
     if CLIENT then return true end
 
     local pos = trace.HitPos
-    local ang = trace.HitNormal:Angle()
     local model = self:GetClientInfo( "model" )
+    local ang
 
     if not list.HasEntry( "RTMonitorModels", model ) then return false end
 
@@ -311,10 +319,16 @@ function TOOL:RightClick( trace )
     local id = self:GetClientInfo( "id" )
     local idmode = self:GetClientNumber( "idmode" )
     local showID = self:GetClientBool( "showid" )
+    local createFlatToSurface = self:GetClientBool("createflattosurface")
     local screenFX = self:GetClientInfo( "screenfx" )
 
     -- if not list.HasEntry( "RTMonitorFX", screenFX ) then return false end
 
+    if not createFlatToSurface then
+        ang = (trace.HitNormal:Angle()) + Angle(90, 0, 0)
+    else 
+        ang = trace.HitNormal:Angle()
+    end
     local ent = MakeMonitor( ply, pos, ang, model, id, idmode, showID, screenFX )
 
     if not IsValid( ent ) then return false end
@@ -342,8 +356,16 @@ function TOOL:UpdateGhost( ent, ply )
     if !IsValid( ent ) then return end
 
     local trace = ply:GetEyeTrace()
+    local createFlatToSurface = self:GetClientBool("createflattosurface")
 
-    local ang = trace.HitNormal:Angle()
+    local ang
+
+
+    if not createFlatToSurface then
+        ang = (trace.HitNormal:Angle()) + Angle(90, 0, 0)
+    else 
+        ang = trace.HitNormal:Angle()
+    end
 
     local min = ent:OBBMins()
     ent:SetPos( trace.HitPos - trace.HitNormal * min.z )
